@@ -1,0 +1,8 @@
+{
+  "name": "Alice",
+  "address": "NVC51254438A932616BF50454911F20FB59334F89B8",
+  "public_key": "514a6e6670021ff9fe3ce81e4e01248aedd1b9ca31a40b7119860213c5bdfa8b",
+  "private_key": "d252bdc74b7cc169919fc61f69b9cf1f8500a54e78c71c5638dafd4e093fedfd",
+  "created_at": 1776177981.060527,
+  "warning": "Keep your private key secret. Anyone with it can spend your NVC."
+}

@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NovaCoin (NVC) — Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ──────────────────────────────────────────────
+   RESET & BASE
+────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #070714;
+  --bg2:       #0d0d24;
+  --bg3:       #12122e;
+  --card:      rgba(255,255,255,0.035);
+  --border:    rgba(255,255,255,0.08);
+  --purple:    #8b5cf6;
+  --purple2:   #a78bfa;
+  --cyan:      #06b6d4;
+  --cyan2:     #67e8f9;
+  --green:     #10b981;
+  --green2:    #6ee7b7;
+  --orange:    #f59e0b;
+  --orange2:   #fcd34d;
+  --red:       #ef4444;
+  --text:      #e2e8f0;
+  --muted:     #64748b;
+  --mono:      'JetBrains Mono', monospace;
+  --sans:      'Inter', sans-serif;
+  --radius:    14px;
+  --radius-sm: 8px;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: var(--sans);
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── Animated star field background ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 10%, rgba(139,92,246,.12) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 50% at 80% 90%, rgba(6,182,212,.1)  0%, transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ──────────────────────────────────────────────
+   LAYOUT
+────────────────────────────────────────────── */
+.app { position: relative; z-index: 1; display: flex; min-height: 100vh; }
+
+/* SIDEBAR */
+.sidebar {
+  width: 230px;
+  flex-shrink: 0;
+  background: rgba(13,13,36,.85);
+  backdrop-filter: blur(20px);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+}
+
+.logo {
+  padding: 28px 20px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.logo-mark {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.logo-icon {
+  width: 38px; height: 38px;
+  background: linear-gradient(135deg, var(--purple), var(--cyan));
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px;
+  box-shadow: 0 0 20px rgba(139,92,246,.4);
+}
+
+.logo-name {
+  font-size: 18px; font-weight: 700; letter-spacing: .5px;
+  background: linear-gradient(90deg, var(--purple2), var(--cyan2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+
+.logo-sub { font-size: 11px; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; }
+
+nav { flex: 1; padding: 16px 10px; }
+
+.nav-section {
+  font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase;
+  color: var(--muted); padding: 12px 10px 6px;
+}
+
+.nav-btn {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%; padding: 10px 12px; margin-bottom: 2px;
+  border-radius: var(--radius-sm); border: none; cursor: pointer;
+  background: transparent; color: var(--muted);
+  font-family: var(--sans); font-size: 14px; font-weight: 500;
+  text-align: left; transition: all .2s;
+}
+
+.nav-btn:hover  { background: rgba(255,255,255,.06); color: var(--text); }
+.nav-btn.active { background: rgba(139,92,246,.18); color: var(--purple2); }
+.nav-btn .icon  { font-size: 16px; width: 20px; text-align: center; }
+
+.sidebar-footer {
+  padding: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 11px; color: var(--muted); text-align: center;
+}
+
+/* MAIN CONTENT */
+.main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* ──────────────────────────────────────────────
+   TABS / SECTIONS
+────────────────────────────────────────────── */
+.section { display: none; }
+.section.active { display: contents; }
+
+.page-header {
+  display: flex; align-items: center; gap: 12px; margin-bottom: 4px;
+}
+
+.page-title { font-size: 24px; font-weight: 700; }
+.page-sub   { font-size: 14px; color: var(--muted); }
+
+/* ──────────────────────────────────────────────
+   CARDS
+────────────────────────────────────────────── */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  backdrop-filter: blur(12px);
+}
+
+.card-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+
+.card-title { font-size: 14px; font-weight: 600; color: var(--text); }
+.card-body  { padding: 20px; }
+
+/* ── STAT CARDS ── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.stat-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  transition: transform .2s, box-shadow .2s;
+}
+
+.stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px rgba(0,0,0,.4);
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: -40px; right: -40px;
+  width: 100px; height: 100px;
+  border-radius: 50%;
+  opacity: .12;
+}
+
+.stat-card.purple::before { background: var(--purple); }
+.stat-card.cyan::before   { background: var(--cyan);   }
+.stat-card.green::before  { background: var(--green);  }
+.stat-card.orange::before { background: var(--orange); }
+
+.stat-icon {
+  font-size: 22px; margin-bottom: 12px;
+}
+
+.stat-label  { font-size: 12px; color: var(--muted); letter-spacing: .5px; margin-bottom: 4px; }
+.stat-value  { font-size: 26px; font-weight: 700; font-family: var(--mono); line-height: 1; }
+.stat-sub    { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+.stat-card.purple .stat-value { color: var(--purple2); }
+.stat-card.cyan   .stat-value { color: var(--cyan2);   }
+.stat-card.green  .stat-value { color: var(--green2);  }
+.stat-card.orange .stat-value { color: var(--orange2); }
+
+/* ── BADGE ── */
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600;
+  letter-spacing: .3px;
+}
+.badge.green  { background: rgba(16,185,129,.18); color: var(--green2);  border: 1px solid rgba(16,185,129,.3); }
+.badge.red    { background: rgba(239,68,68,.18);  color: #fca5a5;         border: 1px solid rgba(239,68,68,.3); }
+.badge.purple { background: rgba(139,92,246,.18); color: var(--purple2); border: 1px solid rgba(139,92,246,.3); }
+.badge.cyan   { background: rgba(6,182,212,.18);  color: var(--cyan2);   border: 1px solid rgba(6,182,212,.3); }
+.badge.orange { background: rgba(245,158,11,.18); color: var(--orange2); border: 1px solid rgba(245,158,11,.3); }
+
+/* ── BUTTON ── */
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 9px 18px; border-radius: var(--radius-sm);
+  border: none; cursor: pointer; font-family: var(--sans);
+  font-size: 13px; font-weight: 600; transition: all .2s;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, var(--purple), #7c3aed);
+  color: #fff;
+  box-shadow: 0 0 20px rgba(139,92,246,.35);
+}
+.btn-primary:hover { box-shadow: 0 0 32px rgba(139,92,246,.55); transform: translateY(-1px); }
+
+.btn-cyan {
+  background: linear-gradient(135deg, var(--cyan), #0891b2);
+  color: #fff;
+  box-shadow: 0 0 20px rgba(6,182,212,.3);
+}
+.btn-cyan:hover { box-shadow: 0 0 32px rgba(6,182,212,.5); transform: translateY(-1px); }
+
+.btn-green {
+  background: linear-gradient(135deg, var(--green), #059669);
+  color: #fff;
+  box-shadow: 0 0 20px rgba(16,185,129,.3);
+}
+.btn-green:hover { box-shadow: 0 0 32px rgba(16,185,129,.5); transform: translateY(-1px); }
+
+.btn-ghost {
+  background: rgba(255,255,255,.06);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover { background: rgba(255,255,255,.1); }
+
+.btn:disabled { opacity: .45; cursor: not-allowed; transform: none !important; }
+
+/* ── INPUT ── */
+.input {
+  width: 100%;
+  background: rgba(255,255,255,.05);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  color: var(--text);
+  font-family: var(--sans); font-size: 13px;
+  transition: border-color .2s;
+  outline: none;
+}
+.input:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(139,92,246,.15); }
+.input::placeholder { color: var(--muted); }
+
+select.input { cursor: pointer; }
+select.input option { background: var(--bg2); }
+
+.label {
+  display: block; font-size: 12px; font-weight: 500;
+  color: var(--muted); margin-bottom: 6px; letter-spacing: .3px;
+}
+
+.form-row  { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.form-group { margin-bottom: 14px; }
+
+/* ──────────────────────────────────────────────
+   BLOCKCHAIN EXPLORER
+────────────────────────────────────────────── */
+.block-list { display: flex; flex-direction: column; gap: 12px; }
+
+.block-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  transition: border-color .2s;
+  cursor: pointer;
+}
+
+.block-card:hover { border-color: rgba(139,92,246,.4); }
+
+.block-card-header {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 18px;
+}
+
+.block-index-badge {
+  background: linear-gradient(135deg, var(--purple), #7c3aed);
+  color: #fff; font-family: var(--mono); font-size: 13px; font-weight: 700;
+  padding: 5px 12px; border-radius: 20px;
+  box-shadow: 0 0 16px rgba(139,92,246,.4);
+  flex-shrink: 0;
+}
+
+.block-meta { flex: 1; min-width: 0; }
+
+.block-hash {
+  font-family: var(--mono); font-size: 12px; color: var(--cyan2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.block-info-row {
+  display: flex; gap: 16px; margin-top: 4px; flex-wrap: wrap;
+}
+
+.block-info-item {
+  font-size: 11px; color: var(--muted);
+}
+
+.block-info-item strong { color: var(--text); }
+
+.block-arrow {
+  color: var(--muted); font-size: 18px; transition: transform .2s;
+}
+
+.block-card.expanded .block-arrow { transform: rotate(180deg); }
+
+.block-detail {
+  display: none;
+  padding: 0 18px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.block-card.expanded .block-detail { display: block; }
+
+.tx-list { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+
+.tx-row {
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(255,255,255,.03);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  font-size: 12px;
+}
+
+.tx-row .addr {
+  font-family: var(--mono); color: var(--cyan2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 160px;
+}
+
+.tx-row .arrow { color: var(--purple2); font-size: 14px; flex-shrink: 0; }
+
+.tx-row .amount {
+  margin-left: auto; font-family: var(--mono); font-weight: 700;
+  color: var(--green2); white-space: nowrap;
+}
+
+.tx-row .fee { font-size: 10px; color: var(--muted); margin-left: 8px; }
+
+.chain-connector {
+  display: flex; align-items: center; justify-content: center;
+  padding: 4px; color: var(--muted); font-size: 12px;
+}
+
+/* ──────────────────────────────────────────────
+   WALLETS
+────────────────────────────────────────────── */
+.wallets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.wallet-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  transition: transform .2s, box-shadow .2s;
+}
+
+.wallet-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px rgba(0,0,0,.4);
+}
+
+.wallet-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, var(--purple), var(--cyan));
+}
+
+.wallet-name-row {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+}
+
+.wallet-avatar {
+  width: 40px; height: 40px;
+  background: linear-gradient(135deg, var(--purple), var(--cyan));
+  border-radius: 50%; display: flex; align-items: center;
+  justify-content: center; font-size: 16px; font-weight: 700;
+  color: #fff; flex-shrink: 0;
+}
+
+.wallet-name { font-size: 15px; font-weight: 600; }
+
+.wallet-balance {
+  font-family: var(--mono); font-size: 28px; font-weight: 700;
+  color: var(--green2); margin-bottom: 4px;
+}
+
+.wallet-balance-label { font-size: 12px; color: var(--muted); margin-bottom: 16px; }
+
+.wallet-address-box {
+  background: rgba(255,255,255,.04);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+}
+
+.wallet-address-label { font-size: 10px; color: var(--muted); margin-bottom: 2px; text-transform: uppercase; letter-spacing: 1px; }
+.wallet-address-val   { font-family: var(--mono); font-size: 11px; color: var(--cyan2); word-break: break-all; }
+
+/* ──────────────────────────────────────────────
+   MINING PANEL
+────────────────────────────────────────────── */
+.mining-visual {
+  display: flex; align-items: center; justify-content: center;
+  gap: 20px; padding: 30px 0;
+  flex-wrap: wrap;
+}
+
+.mining-orb {
+  width: 100px; height: 100px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, var(--purple2), #5b21b6);
+  box-shadow: 0 0 30px rgba(139,92,246,.5), 0 0 60px rgba(139,92,246,.2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 40px;
+  transition: all .3s;
+  position: relative;
+}
+
+.mining-orb.pulsing::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 2px solid var(--purple2);
+  animation: pulse-ring 1s ease-out infinite;
+}
+
+@keyframes pulse-ring {
+  0%   { transform: scale(1);   opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+.mining-stats-mini {
+  display: flex; flex-direction: column; gap: 12px;
+}
+
+.mining-stat-row {
+  display: flex; align-items: center; gap: 12px;
+}
+
+.mining-stat-key  { font-size: 12px; color: var(--muted); min-width: 100px; }
+.mining-stat-val  { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--purple2); }
+
+/* NONCE TICKER */
+.nonce-ticker {
+  font-family: var(--mono); font-size: 22px; font-weight: 700;
+  color: var(--orange2); text-align: center; margin: 0 auto;
+  min-width: 200px; letter-spacing: 2px;
+  background: rgba(245,158,11,.08); border: 1px solid rgba(245,158,11,.2);
+  border-radius: 8px; padding: 10px 20px;
+}
+
+/* MINING LOG */
+.mining-log {
+  background: rgba(0,0,0,.4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  font-family: var(--mono); font-size: 12px;
+  color: #94a3b8;
+  max-height: 180px; overflow-y: auto;
+  line-height: 1.8;
+}
+
+.mining-log .ok     { color: var(--green2); }
+.mining-log .warn   { color: var(--orange2); }
+.mining-log .info   { color: var(--cyan2); }
+.mining-log .prompt { color: var(--purple2); }
+
+/* ──────────────────────────────────────────────
+   TRANSACTIONS
+────────────────────────────────────────────── */
+.mempool-list { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; }
+
+.mempool-empty { text-align: center; padding: 40px; color: var(--muted); font-size: 14px; }
+
+/* ──────────────────────────────────────────────
+   TOAST
+────────────────────────────────────────────── */
+#toast-container {
+  position: fixed; bottom: 24px; right: 24px;
+  display: flex; flex-direction: column; gap: 10px; z-index: 9999;
+}
+
+.toast {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px 18px; min-width: 240px;
+  box-shadow: 0 8px 32px rgba(0,0,0,.4);
+  animation: slideIn .3s ease;
+  font-size: 13px;
+}
+
+@keyframes slideIn {
+  from { transform: translateX(100%); opacity: 0; }
+  to   { transform: translateX(0);   opacity: 1; }
+}
+
+.toast.green { border-color: rgba(16,185,129,.4); }
+.toast.red   { border-color: rgba(239,68,68,.4);  }
+
+/* ──────────────────────────────────────────────
+   CHART CONTAINER
+────────────────────────────────────────────── */
+.chart-container { position: relative; height: 200px; }
+
+/* ──────────────────────────────────────────────
+   SUPPLY BAR
+────────────────────────────────────────────── */
+.supply-bar-track {
+  height: 10px; background: rgba(255,255,255,.08);
+  border-radius: 10px; overflow: hidden; margin: 8px 0 4px;
+}
+
+.supply-bar-fill {
+  height: 100%; border-radius: 10px;
+  background: linear-gradient(90deg, var(--purple), var(--cyan));
+  transition: width 1s ease;
+  box-shadow: 0 0 10px rgba(139,92,246,.5);
+}
+
+/* ──────────────────────────────────────────────
+   SCROLLBAR
+────────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,.1); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.2); }
+
+/* ──────────────────────────────────────────────
+   VALIDATION STATUS
+────────────────────────────────────────────── */
+.valid-status-box {
+  display: flex; align-items: center; gap: 16px;
+  padding: 20px; border-radius: var(--radius);
+  border: 1px solid;
+}
+
+.valid-status-box.valid   { background: rgba(16,185,129,.08);  border-color: rgba(16,185,129,.3); }
+.valid-status-box.invalid { background: rgba(239,68,68,.08);   border-color: rgba(239,68,68,.3);  }
+
+.valid-icon { font-size: 36px; }
+.valid-title { font-size: 16px; font-weight: 700; }
+.valid-msg   { font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+/* ──────────────────────────────────────────────
+   RESPONSIVE
+────────────────────────────────────────────── */
+@media (max-width: 768px) {
+  .sidebar { display: none; }
+  .main { padding: 16px; }
+  .form-row { grid-template-columns: 1fr; }
+}
+
+/* ── TICKER ── */
+.ticker-bar {
+  background: rgba(139,92,246,.1);
+  border-bottom: 1px solid rgba(139,92,246,.2);
+  padding: 6px 20px;
+  font-size: 12px; font-family: var(--mono);
+  color: var(--muted); display: flex; gap: 28px; flex-wrap: wrap;
+}
+
+.ticker-item { display: flex; gap: 6px; }
+.ticker-key  { color: var(--muted); }
+.ticker-val  { color: var(--purple2); font-weight: 600; }
+
+/* ── MOBILE NAV ── */
+.mobile-nav {
+  display: none;
+  background: var(--bg2);
+  border-top: 1px solid var(--border);
+  padding: 8px;
+  justify-content: space-around;
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+}
+
+.mobile-nav-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  background: none; border: none; cursor: pointer;
+  color: var(--muted); font-size: 9px; font-family: var(--sans);
+  padding: 6px 12px; border-radius: 8px; transition: all .2s;
+}
+
+.mobile-nav-btn.active { color: var(--purple2); background: rgba(139,92,246,.12); }
+.mobile-nav-btn .icon  { font-size: 18px; }
+
+@media (max-width: 768px) {
+  .mobile-nav { display: flex; }
+  .main { padding-bottom: 80px; }
+}
+
+/* LOADING SPINNER */
+.spinner {
+  width: 18px; height: 18px;
+  border: 2px solid rgba(255,255,255,.2);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin .6s linear infinite;
+  display: inline-block;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.separator { height: 1px; background: var(--border); margin: 20px 0; }
+
+/* glow text */
+.glow-text {
+  background: linear-gradient(135deg, var(--purple2), var(--cyan2));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+<!-- ══════════════════════════════════════════
+     SIDEBAR
+══════════════════════════════════════════ -->
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-mark">
+      <div class="logo-icon">⬡</div>
+      <span class="logo-name">NovaCoin</span>
+    </div>
+    <div class="logo-sub">NVC · Proof of Work</div>
+  </div>
+
+  <nav>
+    <div class="nav-section">Overview</div>
+    <button class="nav-btn active" onclick="showSection('dashboard')">
+      <span class="icon">📊</span> Dashboard
+    </button>
+    <button class="nav-btn" onclick="showSection('explorer')">
+      <span class="icon">🔍</span> Block Explorer
+    </button>
+
+    <div class="nav-section">Network</div>
+    <button class="nav-btn" onclick="showSection('wallets')">
+      <span class="icon">👛</span> Wallets
+    </button>
+    <button class="nav-btn" onclick="showSection('transactions')">
+      <span class="icon">↔️</span> Transactions
+    </button>
+    <button class="nav-btn" onclick="showSection('mining')">
+      <span class="icon">⛏</span> Mining
+    </button>
+
+    <div class="nav-section">Security</div>
+    <button class="nav-btn" onclick="showSection('validation')">
+      <span class="icon">🛡</span> Chain Validation
+    </button>
+  </nav>
+
+  <div class="sidebar-footer">
+    Educational Project · NVC v1.0
+  </div>
+</aside>
+
+<!-- ══════════════════════════════════════════
+     MAIN
+══════════════════════════════════════════ -->
+<div class="main" id="main-content">
+
+  <!-- Live ticker -->
+  <div class="ticker-bar" id="ticker">
+    <div class="ticker-item"><span class="ticker-key">Height</span><span class="ticker-val" id="t-height">—</span></div>
+    <div class="ticker-item"><span class="ticker-key">Difficulty</span><span class="ticker-val" id="t-diff">—</span></div>
+    <div class="ticker-item"><span class="ticker-key">Block Reward</span><span class="ticker-val" id="t-reward">—</span></div>
+    <div class="ticker-item"><span class="ticker-key">Mempool</span><span class="ticker-val" id="t-mempool">—</span></div>
+    <div class="ticker-item"><span class="ticker-key">Supply</span><span class="ticker-val" id="t-supply">—</span></div>
+  </div>
+
+  <!-- ─────────────────────────────
+       DASHBOARD
+  ───────────────────────────── -->
+  <div class="section active" id="section-dashboard">
+
+    <div class="page-header">
+      <div>
+        <div class="page-title glow-text">Dashboard</div>
+        <div class="page-sub">Real-time NovaCoin blockchain overview</div>
+      </div>
+      <button class="btn btn-ghost" onclick="loadAll()" style="margin-left:auto">⟳ Refresh</button>
+    </div>
+
+    <!-- Stat cards -->
+    <div class="stats-grid">
+      <div class="stat-card purple">
+        <div class="stat-icon">📦</div>
+        <div class="stat-label">Block Height</div>
+        <div class="stat-value" id="stat-height">—</div>
+        <div class="stat-sub">blocks confirmed</div>
+      </div>
+      <div class="stat-card cyan">
+        <div class="stat-icon">⚡</div>
+        <div class="stat-label">Difficulty</div>
+        <div class="stat-value" id="stat-diff">—</div>
+        <div class="stat-sub">leading zeros</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-icon">🏅</div>
+        <div class="stat-label">Block Reward</div>
+        <div class="stat-value" id="stat-reward">—</div>
+        <div class="stat-sub">NVC per block</div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-icon">⏳</div>
+        <div class="stat-label">Mempool</div>
+        <div class="stat-value" id="stat-mempool">—</div>
+        <div class="stat-sub">pending transactions</div>
+      </div>
+    </div>
+
+    <!-- Supply + chart row -->
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">💰 Circulating Supply</span>
+          <span class="badge purple" id="supply-pct-badge">—%</span>
+        </div>
+        <div class="card-body">
+          <div style="font-family:var(--mono);font-size:28px;font-weight:700;color:var(--green2);" id="supply-val">—</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:8px;">of 21,000,000 NVC max supply</div>
+          <div class="supply-bar-track">
+            <div class="supply-bar-fill" id="supply-bar" style="width:0%"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);">
+            <span>0 NVC</span><span>21,000,000 NVC</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">👛 Top Balances</span>
+        </div>
+        <div class="card-body" id="top-balances">
+          <div style="color:var(--muted);font-size:13px;">Loading…</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Last blocks + mempool row -->
+    <div style="display:grid;grid-template-columns:1.6fr 1fr;gap:16px;">
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">🔗 Recent Blocks</span>
+          <button class="btn btn-ghost" style="padding:4px 10px;font-size:11px;" onclick="showSection('explorer')">View all</button>
+        </div>
+        <div class="card-body" id="recent-blocks">
+          <div style="color:var(--muted);font-size:13px;">Loading…</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">⏳ Mempool</span>
+          <span class="badge orange" id="mempool-badge">0</span>
+        </div>
+        <div class="card-body" id="mempool-dash">
+          <div class="mempool-empty">No pending transactions</div>
+        </div>
+      </div>
+
+    </div>
+
+  </div><!-- /dashboard -->
+
+
+  <!-- ─────────────────────────────
+       BLOCK EXPLORER
+  ───────────────────────────── -->
+  <div class="section" id="section-explorer">
+    <div class="page-header">
+      <div>
+        <div class="page-title glow-text">Block Explorer</div>
+        <div class="page-sub">Browse every block and transaction on the chain</div>
+      </div>
+      <button class="btn btn-ghost" onclick="loadChain()" style="margin-left:auto">⟳ Refresh</button>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">🔗 Full Blockchain</span>
+        <span class="badge purple" id="chain-badge">0 blocks</span>
+      </div>
+      <div class="card-body">
+        <div id="block-list" class="block-list">
+          <div style="color:var(--muted);font-size:13px;">Loading…</div>
+        </div>
+      </div>
+    </div>
+  </div><!-- /explorer -->
+
+
+  <!-- ─────────────────────────────
+       WALLETS
+  ───────────────────────────── -->
+  <div class="section" id="section-wallets">
+    <div class="page-header">
+      <div>
+        <div class="page-title glow-text">Wallets</div>
+        <div class="page-sub">Manage NovaCoin keypairs and balances</div>
+      </div>
+    </div>
+
+    <!-- Create wallet -->
+    <div class="card">
+      <div class="card-header"><span class="card-title">➕ Create New Wallet</span></div>
+      <div class="card-body">
+        <div style="display:flex;gap:12px;align-items:flex-end;">
+          <div style="flex:1;">
+            <label class="label">Wallet Name</label>
+            <input class="input" id="new-wallet-name" placeholder="e.g. Carol, Dave…" />
+          </div>
+          <button class="btn btn-primary" onclick="createWallet()">Create Wallet</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="wallets-grid" id="wallets-grid">
+      <div style="color:var(--muted);font-size:13px;">Loading…</div>
+    </div>
+  </div><!-- /wallets -->
+
+
+  <!-- ─────────────────────────────
+       TRANSACTIONS
+  ───────────────────────────── -->
+  <div class="section" id="section-transactions">
+    <div class="page-header">
+      <div>
+        <div class="page-title glow-text">Transactions</div>
+        <div class="page-sub">Send NVC and view the pending mempool</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+
+      <!-- Send form -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">↗ Send NVC</span></div>
+        <div class="card-body">
+          <div class="form-group">
+            <label class="label">From Wallet</label>
+            <select class="input" id="tx-sender"></select>
+          </div>
+          <div class="form-group">
+            <label class="label">To Address</label>
+            <select class="input" id="tx-recipient"></select>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label class="label">Amount (NVC)</label>
+              <input class="input" id="tx-amount" type="number" step="0.001" placeholder="0.000" />
+            </div>
+            <div class="form-group">
+              <label class="label">Fee (NVC)</label>
+              <input class="input" id="tx-fee" type="number" step="0.0001" value="0.001" />
+            </div>
+          </div>
+          <button class="btn btn-cyan" style="width:100%;justify-content:center;" onclick="sendTransaction()">
+            ↗ Broadcast Transaction
+          </button>
+        </div>
+      </div>
+
+      <!-- Mempool -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">⏳ Pending Mempool</span>
+          <button class="btn btn-ghost" style="padding:4px 10px;font-size:11px;" onclick="loadMempool()">⟳</button>
+        </div>
+        <div class="card-body">
+          <div id="mempool-tx-list" class="mempool-list">
+            <div class="mempool-empty">No pending transactions</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /transactions -->
+
+
+  <!-- ─────────────────────────────
+       MINING
+  ───────────────────────────── -->
+  <div class="section" id="section-mining">
+    <div class="page-header">
+      <div>
+        <div class="page-title glow-text">Mining</div>
+        <div class="page-sub">Run Proof-of-Work and earn NVC block rewards</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+
+      <!-- Mining control -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">⛏ Mining Control</span></div>
+        <div class="card-body">
+
+          <div class="mining-visual">
+            <div class="mining-orb" id="mining-orb">⛏</div>
+            <div class="mining-stats-mini">
+              <div class="mining-stat-row">
+                <span class="mining-stat-key">Difficulty</span>
+                <span class="mining-stat-val" id="m-diff">—</span>
+              </div>
+              <div class="mining-stat-row">
+                <span class="mining-stat-key">Target</span>
+                <span class="mining-stat-val" id="m-target" style="font-size:11px;">—</span>
+              </div>
+              <div class="mining-stat-row">
+                <span class="mining-stat-key">Reward</span>
+                <span class="mining-stat-val" id="m-reward">—</span>
+              </div>
+              <div class="mining-stat-row">
+                <span class="mining-stat-key">Mempool TXs</span>
+                <span class="mining-stat-val" id="m-mempool">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="nonce-ticker" id="nonce-display">NONCE: —</div>
+
+          <div class="separator"></div>
+
+          <div class="form-group">
+            <label class="label">Select Miner</label>
+            <select class="input" id="miner-select"></select>
+          </div>
+
+          <button class="btn btn-primary" id="mine-btn" style="width:100%;justify-content:center;margin-top:8px;" onclick="mineBlock()">
+            ⛏ Mine Block
+          </button>
+        </div>
+      </div>
+
+      <!-- Mining log -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">📋 Mining Log</span>
+          <button class="btn btn-ghost" style="padding:4px 10px;font-size:11px;" onclick="clearLog()">Clear</button>
+        </div>
+        <div class="card-body">
+          <div class="mining-log" id="mining-log">
+            <span class="prompt">NovaCoin ⛏ Mining Terminal</span><br/>
+            <span class="info">Ready to mine. Select a wallet and click Mine Block.</span><br/>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div><!-- /mining -->
+
+
+  <!-- ─────────────────────────────
+       VALIDATION
+  ───────────────────────────── -->
+  <div class="section" id="section-validation">
+    <div class="page-header">
+      <div>
+        <div class="page-title glow-text">Chain Validation</div>
+        <div class="page-sub">Verify blockchain integrity — detect tampering</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><span class="card-title">🛡 Integrity Check</span></div>
+      <div class="card-body">
+        <div id="validation-status" class="valid-status-box valid" style="margin-bottom:20px;">
+          <div class="valid-icon">🛡</div>
+          <div>
+            <div class="valid-title">Click "Run Validation" to check</div>
+            <div class="valid-msg">Validates every block hash and chain link</div>
+          </div>
+        </div>
+        <button class="btn btn-green" onclick="runValidation()">🛡 Run Validation</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><span class="card-title">📘 How It Works</span></div>
+      <div class="card-body">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+          <div style="padding:14px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:var(--radius-sm);">
+            <div style="font-size:20px;margin-bottom:8px;">🔐</div>
+            <div style="font-size:13px;font-weight:600;margin-bottom:4px;">Hash Verification</div>
+            <div style="font-size:12px;color:var(--muted);">Each block's stored hash is re-computed and compared. Any data change will produce a completely different hash.</div>
+          </div>
+          <div style="padding:14px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:var(--radius-sm);">
+            <div style="font-size:20px;margin-bottom:8px;">🔗</div>
+            <div style="font-size:13px;font-weight:600;margin-bottom:4px;">Chain Linking</div>
+            <div style="font-size:12px;color:var(--muted);">Every block stores its parent's hash. Altering one block breaks all subsequent links — making tampering detectable.</div>
+          </div>
+          <div style="padding:14px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:var(--radius-sm);">
+            <div style="font-size:20px;margin-bottom:8px;">⚡</div>
+            <div style="font-size:13px;font-weight:600;margin-bottom:4px;">Difficulty Check</div>
+            <div style="font-size:12px;color:var(--muted);">Every hash must meet the Proof-of-Work requirement (leading zeros). Attackers must redo all the computational work.</div>
+          </div>
+          <div style="padding:14px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:var(--radius-sm);">
+            <div style="font-size:20px;margin-bottom:8px;">🛡</div>
+            <div style="font-size:13px;font-weight:600;margin-bottom:4px;">Immutability</div>
+            <div style="font-size:12px;color:var(--muted);">The deeper a block is buried, the more re-mining work is needed to alter it — practically impossible on a real network.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div><!-- /validation -->
+
+</div><!-- /main -->
+</div><!-- /app -->
+
+<!-- Mobile nav -->
+<nav class="mobile-nav">
+  <button class="mobile-nav-btn active" onclick="showSection('dashboard')">
+    <span class="icon">📊</span>Dashboard
+  </button>
+  <button class="mobile-nav-btn" onclick="showSection('explorer')">
+    <span class="icon">🔍</span>Explorer
+  </button>
+  <button class="mobile-nav-btn" onclick="showSection('wallets')">
+    <span class="icon">👛</span>Wallets
+  </button>
+  <button class="mobile-nav-btn" onclick="showSection('transactions')">
+    <span class="icon">↔️</span>Txs
+  </button>
+  <button class="mobile-nav-btn" onclick="showSection('mining')">
+    <span class="icon">⛏</span>Mine
+  </button>
+</nav>
+
+<!-- Toast container -->
+<div id="toast-container"></div>
+
+<script>
+/* ──────────────────────────────────────────────
+   NAVIGATION
+────────────────────────────────────────────── */
+let currentSection = 'dashboard';
+
+function showSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.mobile-nav-btn').forEach(b => b.classList.remove('active'));
+
+  document.getElementById('section-' + name)?.classList.add('active');
+
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    if (b.textContent.toLowerCase().includes(name.substring(0,5))) b.classList.add('active');
+  });
+  document.querySelectorAll('.mobile-nav-btn').forEach(b => {
+    if (b.textContent.toLowerCase().includes(name.substring(0,4))) b.classList.add('active');
+  });
+
+  currentSection = name;
+
+  // Load relevant data
+  if (name === 'explorer')     loadChain();
+  if (name === 'wallets')      loadWallets();
+  if (name === 'transactions') { loadWalletsForSelect(); loadMempool(); }
+  if (name === 'mining')       loadMiningInfo();
+}
+
+/* ──────────────────────────────────────────────
+   TOAST
+────────────────────────────────────────────── */
+function toast(msg, type = 'green') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${type === 'green' ? '✓' : '✗'}</span><span>${msg}</span>`;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+/* ──────────────────────────────────────────────
+   API HELPERS
+────────────────────────────────────────────── */
+async function api(url, opts = {}) {
+  const res = await fetch(url, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts
+  });
+  return res.json();
+}
+
+function fmt(n, d = 4) {
+  return parseFloat(n).toFixed(d);
+}
+
+function shortAddr(addr, len = 14) {
+  if (!addr || addr.length <= len) return addr;
+  return addr.slice(0, 8) + '…' + addr.slice(-6);
+}
+
+function timeAgo(ts) {
+  if (!ts) return '—';
+  const s = Math.floor(Date.now() / 1000 - ts);
+  if (s < 60)   return s + 's ago';
+  if (s < 3600) return Math.floor(s/60) + 'm ago';
+  return Math.floor(s/3600) + 'h ago';
+}
+
+/* ──────────────────────────────────────────────
+   STATS / TICKER
+────────────────────────────────────────────── */
+async function loadStats() {
+  const s = await api('/api/stats');
+
+  // Ticker
+  document.getElementById('t-height').textContent  = s.height;
+  document.getElementById('t-diff').textContent    = s.difficulty;
+  document.getElementById('t-reward').textContent  = fmt(s.block_reward, 4) + ' NVC';
+  document.getElementById('t-mempool').textContent = s.mempool_size + ' txs';
+  document.getElementById('t-supply').textContent  = fmt(s.total_supply, 2) + ' NVC';
+
+  // Dashboard stats
+  setText('stat-height',  s.height);
+  setText('stat-diff',    s.difficulty);
+  setText('stat-reward',  fmt(s.block_reward, 4));
+  setText('stat-mempool', s.mempool_size);
+
+  // Supply
+  const pct = ((s.total_supply / s.max_supply) * 100).toFixed(4);
+  setText('supply-val', fmt(s.total_supply, 4) + ' NVC');
+  const badge = document.getElementById('supply-pct-badge');
+  if (badge) badge.textContent = pct + '%';
+  const bar = document.getElementById('supply-bar');
+  if (bar) bar.style.width = pct + '%';
+
+  // Mining section
+  setText('m-diff',    s.difficulty);
+  setText('m-reward',  fmt(s.block_reward, 4) + ' NVC');
+  setText('m-mempool', s.mempool_size);
+  const target = '0'.repeat(s.difficulty) + '…';
+  setText('m-target', target);
+}
+
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+/* ──────────────────────────────────────────────
+   WALLETS
+────────────────────────────────────────────── */
+let walletsData = [];
+
+async function loadWallets() {
+  walletsData = await api('/api/wallets');
+  renderWallets();
+  renderTopBalances();
+}
+
+function renderWallets() {
+  const grid = document.getElementById('wallets-grid');
+  if (!grid) return;
+
+  if (!walletsData.length) {
+    grid.innerHTML = '<div style="color:var(--muted)">No wallets yet.</div>';
+    return;
+  }
+
+  grid.innerHTML = walletsData.map(w => {
+    const initials = (w.name || '?').slice(0, 2).toUpperCase();
+    const hue = [...w.address].reduce((acc, c) => acc + c.charCodeAt(0), 0) % 360;
+    return `
+      <div class="wallet-card">
+        <div class="wallet-name-row">
+          <div class="wallet-avatar" style="background:linear-gradient(135deg,hsl(${hue},70%,55%),hsl(${hue+60},70%,65%))">${initials}</div>
+          <div>
+            <div class="wallet-name">${w.name}</div>
+            <div style="font-size:11px;color:var(--muted)">NovaCoin Wallet</div>
+          </div>
+        </div>
+        <div class="wallet-balance">${fmt(w.balance ?? 0, 4)}</div>
+        <div class="wallet-balance-label">NVC balance</div>
+        <div class="wallet-address-box">
+          <div class="wallet-address-label">Address</div>
+          <div class="wallet-address-val">${w.address}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderTopBalances() {
+  const el = document.getElementById('top-balances');
+  if (!el || !walletsData.length) return;
+  const sorted = [...walletsData].sort((a,b) => (b.balance||0) - (a.balance||0));
+  el.innerHTML = sorted.map(w => `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+      <div style="font-size:14px;">👛</div>
+      <div style="flex:1;">
+        <div style="font-size:13px;font-weight:500;">${w.name}</div>
+        <div style="font-size:11px;color:var(--muted);font-family:var(--mono);">${shortAddr(w.address)}</div>
+      </div>
+      <div style="font-family:var(--mono);font-size:14px;font-weight:700;color:var(--green2);">${fmt(w.balance||0,4)} NVC</div>
+    </div>
+  `).join('');
+}
+
+async function createWallet() {
+  const name = document.getElementById('new-wallet-name').value.trim();
+  if (!name) { toast('Please enter a wallet name', 'red'); return; }
+
+  const res = await api('/api/wallet/create', {
+    method: 'POST', body: JSON.stringify({ name })
+  });
+
+  if (res.error) { toast(res.error, 'red'); return; }
+
+  document.getElementById('new-wallet-name').value = '';
+  toast(`Wallet "${name}" created!`);
+  loadWallets();
+  loadWalletsForSelect();
+}
+
+/* ──────────────────────────────────────────────
+   BLOCK EXPLORER
+────────────────────────────────────────────── */
+async function loadChain() {
+  const chain = await api('/api/chain');
+
+  const badge = document.getElementById('chain-badge');
+  if (badge) badge.textContent = chain.length + ' blocks';
+
+  const list = document.getElementById('block-list');
+  if (!list) return;
+
+  list.innerHTML = chain.map((block, i) => {
+    const txCount = block.transactions.length;
+    const isGenesis = block.index === 0;
+
+    const txRows = block.transactions.map(tx => `
+      <div class="tx-row">
+        <span class="addr" title="${tx.sender}">${tx.sender === 'NETWORK' ? '🌐 NETWORK' : shortAddr(tx.sender)}</span>
+        <span class="arrow">→</span>
+        <span class="addr" title="${tx.recipient}">${shortAddr(tx.recipient)}</span>
+        <span class="amount">${fmt(tx.amount, 4)} NVC</span>
+        <span class="fee">+${fmt(tx.fee, 4)} fee</span>
+      </div>
+    `).join('');
+
+    const connector = i < chain.length - 1
+      ? `<div class="chain-connector"><span style="color:var(--purple2);font-family:var(--mono);font-size:11px;">◀ prev_hash: ${block.previous_hash.slice(0,20)}…</span></div>`
+      : '';
+
+    return `
+      ${connector}
+      <div class="block-card" id="bc-${block.index}" onclick="toggleBlock(${block.index})">
+        <div class="block-card-header">
+          <div class="block-index-badge">#${block.index}</div>
+          <div class="block-meta">
+            <div class="block-hash" title="${block.hash}">${block.hash}</div>
+            <div class="block-info-row">
+              <div class="block-info-item"><strong>${txCount}</strong> txs</div>
+              <div class="block-info-item">nonce <strong>${block.nonce.toLocaleString()}</strong></div>
+              <div class="block-info-item">diff <strong>${block.difficulty}</strong></div>
+              <div class="block-info-item">${isGenesis ? '<span class="badge purple">Genesis</span>' : timeAgo(block.timestamp)}</div>
+            </div>
+          </div>
+          <div class="block-arrow">▾</div>
+        </div>
+        <div class="block-detail">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;font-size:12px;">
+            <div style="color:var(--muted)">Miner: <span style="color:var(--cyan2);font-family:var(--mono)">${shortAddr(block.miner_address)}</span></div>
+            <div style="color:var(--muted)">Prev: <span style="color:var(--purple2);font-family:var(--mono)">${block.previous_hash.slice(0,16)}…</span></div>
+          </div>
+          <div class="tx-list">${txRows}</div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function toggleBlock(index) {
+  const el = document.getElementById('bc-' + index);
+  if (el) el.classList.toggle('expanded');
+}
+
+/* Recent blocks (dashboard) */
+async function loadRecentBlocks() {
+  const chain = await api('/api/chain');
+  const el = document.getElementById('recent-blocks');
+  if (!el) return;
+
+  const recent = chain.slice(0, 4);
+  el.innerHTML = recent.map(b => `
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+      <div style="background:linear-gradient(135deg,var(--purple),#7c3aed);border-radius:8px;padding:4px 10px;font-family:var(--mono);font-size:12px;font-weight:700;color:#fff;flex-shrink:0;">#${b.index}</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-family:var(--mono);font-size:11px;color:var(--cyan2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${b.hash}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:2px;">${b.transactions.length} txs · nonce ${b.nonce.toLocaleString()}</div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);flex-shrink:0;">${b.index === 0 ? 'Genesis' : timeAgo(b.timestamp)}</div>
+    </div>
+  `).join('');
+}
+
+/* ──────────────────────────────────────────────
+   MEMPOOL
+────────────────────────────────────────────── */
+async function loadMempool() {
+  const txs = await api('/api/mempool');
+
+  // Badge
+  const badge = document.getElementById('mempool-badge');
+  if (badge) badge.textContent = txs.length;
+
+  // Dashboard mempool
+  const dashEl = document.getElementById('mempool-dash');
+  if (dashEl) {
+    dashEl.innerHTML = txs.length === 0
+      ? '<div class="mempool-empty">No pending transactions</div>'
+      : txs.slice(0, 4).map(tx => `
+          <div class="tx-row" style="margin-bottom:6px;">
+            <span class="addr">${shortAddr(tx.sender)}</span>
+            <span class="arrow">→</span>
+            <span class="addr">${shortAddr(tx.recipient)}</span>
+            <span class="amount">${fmt(tx.amount,4)} NVC</span>
+          </div>
+        `).join('');
+  }
+
+  // Transactions section mempool
+  const txEl = document.getElementById('mempool-tx-list');
+  if (txEl) {
+    txEl.innerHTML = txs.length === 0
+      ? '<div class="mempool-empty">No pending transactions</div>'
+      : txs.map(tx => `
+          <div class="tx-row">
+            <span class="addr" title="${tx.sender}">${shortAddr(tx.sender)}</span>
+            <span class="arrow">→</span>
+            <span class="addr" title="${tx.recipient}">${shortAddr(tx.recipient)}</span>
+            <span class="amount">${fmt(tx.amount,4)} NVC</span>
+            <span class="fee">fee: ${fmt(tx.fee,4)}</span>
+          </div>
+        `).join('');
+  }
+
+  // Mining info
+  setText('m-mempool', txs.length);
+}
+
+/* ──────────────────────────────────────────────
+   TRANSACTIONS
+────────────────────────────────────────────── */
+async function loadWalletsForSelect() {
+  walletsData = await api('/api/wallets');
+
+  const senderSel = document.getElementById('tx-sender');
+  const recipSel  = document.getElementById('tx-recipient');
+  const minerSel  = document.getElementById('miner-select');
+
+  const opts = walletsData.map(w =>
+    `<option value="${w.name}" data-addr="${w.address}">${w.name} (${fmt(w.balance||0,4)} NVC)</option>`
+  ).join('');
+
+  const addrOpts = walletsData.map(w =>
+    `<option value="${w.address}">${w.name} — ${shortAddr(w.address)}</option>`
+  ).join('');
+
+  if (senderSel) senderSel.innerHTML = opts;
+  if (recipSel)  recipSel.innerHTML  = addrOpts;
+  if (minerSel)  minerSel.innerHTML  = opts;
+}
+
+async function sendTransaction() {
+  const sender    = document.getElementById('tx-sender').value;
+  const recipient = document.getElementById('tx-recipient').value;
+  const amount    = parseFloat(document.getElementById('tx-amount').value);
+  const fee       = parseFloat(document.getElementById('tx-fee').value);
+
+  if (!sender || !recipient || !amount) {
+    toast('Fill in all fields', 'red'); return;
+  }
+
+  const res = await api('/api/transaction', {
+    method: 'POST',
+    body: JSON.stringify({ sender_name: sender, recipient_address: recipient, amount, fee })
+  });
+
+  if (res.error) { toast(res.error, 'red'); return; }
+
+  toast(`Transaction broadcast! ${fmt(amount,4)} NVC → mempool`);
+  document.getElementById('tx-amount').value = '';
+  loadMempool();
+  loadStats();
+}
+
+/* ──────────────────────────────────────────────
+   MINING
+────────────────────────────────────────────── */
+async function loadMiningInfo() {
+  await loadStats();
+  await loadWalletsForSelect();
+  await loadMempool();
+}
+
+let nonceInterval = null;
+let nonceCount = 0;
+
+function startNonceTicker() {
+  nonceCount = 0;
+  const el = document.getElementById('nonce-display');
+  nonceInterval = setInterval(() => {
+    nonceCount += Math.floor(Math.random() * 500 + 100);
+    if (el) el.textContent = 'NONCE: ' + nonceCount.toLocaleString();
+  }, 80);
+}
+
+function stopNonceTicker(finalNonce) {
+  if (nonceInterval) { clearInterval(nonceInterval); nonceInterval = null; }
+  const el = document.getElementById('nonce-display');
+  if (el) el.textContent = 'NONCE: ' + (finalNonce ?? nonceCount).toLocaleString();
+}
+
+function appendLog(msg, cls = '') {
+  const log = document.getElementById('mining-log');
+  if (!log) return;
+  const span = document.createElement('span');
+  if (cls) span.className = cls;
+  span.textContent = msg;
+  log.appendChild(span);
+  log.appendChild(document.createElement('br'));
+  log.scrollTop = log.scrollHeight;
+}
+
+function clearLog() {
+  const log = document.getElementById('mining-log');
+  if (log) log.innerHTML = '';
+}
+
+async function mineBlock() {
+  const miner = document.getElementById('miner-select').value;
+  if (!miner) { toast('Select a miner wallet', 'red'); return; }
+
+  const btn = document.getElementById('mine-btn');
+  const orb = document.getElementById('mining-orb');
+
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner"></div> Mining…';
+  orb?.classList.add('pulsing');
+
+  appendLog(`\n[${new Date().toLocaleTimeString()}] Starting PoW for block...`, 'info');
+  appendLog('Miner: ' + miner, 'prompt');
+  startNonceTicker();
+
+  try {
+    const res = await api('/api/mine', {
+      method: 'POST',
+      body: JSON.stringify({ miner_name: miner })
+    });
+
+    stopNonceTicker(res.block?.nonce);
+    orb?.classList.remove('pulsing');
+
+    if (res.error) {
+      appendLog('ERROR: ' + res.error, 'warn');
+      toast(res.error, 'red');
+    } else {
+      appendLog(`✅ Block #${res.block.index} mined in ${res.elapsed_s}s`, 'ok');
+      appendLog(`   Hash  : ${res.block.hash.slice(0,32)}…`, 'ok');
+      appendLog(`   Nonce : ${res.block.nonce.toLocaleString()}`, 'ok');
+      appendLog(`   Reward: ${fmt(res.block.transactions[0]?.amount ?? 0, 4)} NVC`, 'ok');
+      appendLog(`   New Balance: ${fmt(res.new_balance, 4)} NVC`, 'info');
+
+      toast(`Block #${res.block.index} mined in ${res.elapsed_s}s`);
+      loadStats();
+      loadMempool();
+      loadWalletsForSelect();
+    }
+  } catch(e) {
+    stopNonceTicker();
+    orb?.classList.remove('pulsing');
+    appendLog('Network error: ' + e.message, 'warn');
+    toast('Mining error', 'red');
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = '⛏ Mine Block';
+}
+
+/* ──────────────────────────────────────────────
+   VALIDATION
+────────────────────────────────────────────── */
+async function runValidation() {
+  const el = document.getElementById('validation-status');
+  el.innerHTML = '<div class="valid-icon"><div class="spinner" style="width:36px;height:36px;border-width:3px;"></div></div><div><div class="valid-title">Validating chain…</div></div>';
+
+  const res = await api('/api/validate');
+
+  if (res.valid) {
+    el.className = 'valid-status-box valid';
+    el.innerHTML = `
+      <div class="valid-icon">✅</div>
+      <div>
+        <div class="valid-title" style="color:var(--green2)">Chain is Valid</div>
+        <div class="valid-msg">All ${res.height + 1} blocks verified — no tampering detected</div>
+      </div>
+    `;
+    toast('Chain is valid — all ' + (res.height + 1) + ' blocks verified');
+  } else {
+    el.className = 'valid-status-box invalid';
+    el.innerHTML = `
+      <div class="valid-icon">🚨</div>
+      <div>
+        <div class="valid-title" style="color:var(--red)">Chain is INVALID</div>
+        <div class="valid-msg">Tampering detected — one or more blocks have been modified</div>
+      </div>
+    `;
+    toast('Chain is INVALID — tampering detected!', 'red');
+  }
+}
+
+/* ──────────────────────────────────────────────
+   INIT
+────────────────────────────────────────────── */
+async function loadAll() {
+  await Promise.all([loadStats(), loadWallets(), loadRecentBlocks(), loadMempool()]);
+}
+
+// Initial load
+loadAll();
+
+// Auto-refresh stats every 10 seconds
+setInterval(loadStats, 10000);
+</script>
+</body>
+</html>
